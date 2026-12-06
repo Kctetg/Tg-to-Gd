@@ -24,10 +24,21 @@ SCRIPT_URL = os.environ["SCRIPT_URL"]
 CUSTOM_DOMAIN = os.environ["CUSTOM_DOMAIN"].rstrip("/")
 
 SESSION_DIR = "/tmp/tg-to-gd-sessions"
+
 os.makedirs(SESSION_DIR, exist_ok=True)
 
-if not os.access(SESSION_DIR, os.W_OK):
-    raise RuntimeError("Session directory is not writable")
+print("SESSION_DIR:", SESSION_DIR)
+print("EXISTS:", os.path.isdir(SESSION_DIR))
+print("WRITABLE:", os.access(SESSION_DIR, os.W_OK))
+
+try:
+    test_file = os.path.join(SESSION_DIR, "test.txt")
+    with open(test_file, "w") as f:
+        f.write("OK")
+    os.remove(test_file)
+    print("WRITE TEST: SUCCESS")
+except Exception as e:
+    print("WRITE TEST FAILED:", repr(e))
 
 app = Client(
     "my_bot",
