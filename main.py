@@ -23,7 +23,8 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 SCRIPT_URL = os.environ["SCRIPT_URL"]
 CUSTOM_DOMAIN = os.environ["CUSTOM_DOMAIN"].rstrip("/")
 
-os.makedirs("sessions", exist_ok=True)
+SESSION_DIR = "/root/sessions"
+os.makedirs(SESSION_DIR, exist_ok=True)
 
 api = FastAPI()
 
