@@ -23,8 +23,20 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 SCRIPT_URL = os.environ["SCRIPT_URL"]
 CUSTOM_DOMAIN = os.environ["CUSTOM_DOMAIN"].rstrip("/")
 
-SESSION_DIR = "/root/sessions"
+SESSION_DIR = "/tmp/tg-to-gd-sessions"
 os.makedirs(SESSION_DIR, exist_ok=True)
+
+if not os.access(SESSION_DIR, os.W_OK):
+    raise RuntimeError("Session directory is not writable")
+
+app = Client(
+    "my_bot",
+    workdir=SESSION_DIR,
+    api_id=API_ID,
+    api_hash=API_HASH,
+    bot_token=BOT_TOKEN,
+    workers=4
+)
 
 api = FastAPI()
 
