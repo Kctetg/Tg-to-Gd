@@ -26,9 +26,6 @@ CUSTOM_DOMAIN = os.environ["CUSTOM_DOMAIN"].rstrip("/")
 
 import sqlite3
 
-SESSION_DIR = "/tmp/tg-to-gd-sessions"
-os.makedirs(SESSION_DIR, exist_ok=True)
-
 DB_PATH = os.path.join(SESSION_DIR, "my_bot.session")
 
 try:
@@ -39,13 +36,15 @@ try:
 except Exception as e:
     print("SQLITE TEST FAILED:", repr(e))
 
+# Telegram Bot - In-Memory Session
+
 app = Client(
     "my_bot",
-    workdir=SESSION_DIR,
     api_id=API_ID,
     api_hash=API_HASH,
     bot_token=BOT_TOKEN,
-    workers=4
+    workers=4,
+    in_memory=True
 )
 
 api = FastAPI()
