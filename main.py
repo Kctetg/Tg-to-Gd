@@ -4,7 +4,6 @@ import gc
 import time
 import hmac
 import hashlib
-import sqlite3
 import asyncio
 import threading
 import requests
@@ -15,8 +14,9 @@ from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyb
 import urllib3
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-ADMIN_ID = 7042880676
-LINK_SECRET = "ParsaLinkSecret2026"
+# تنظیمات اصلی (خواندن از Environment Variables پنل Hostless)
+ADMIN_ID = int(os.environ.get("ADMIN_ID", 7042880676))
+LINK_SECRET = os.environ.get("LINK_SECRET", "ParsaLinkSecret2026")
 
 API_ID = int(os.environ["API_ID"])
 API_HASH = os.environ["API_HASH"]
@@ -24,20 +24,23 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 SCRIPT_URL = os.environ["SCRIPT_URL"]
 CUSTOM_DOMAIN = os.environ["CUSTOM_DOMAIN"].rstrip("/")
 
-import sqlite3
+# وب‌سرور سبک برای Health Check پنل Hostless روی پورت 8000
+api = FastAPI()
 
-DB_PATH = os.path.join(SESSION_DIR, "my_bot.session")
+@api.get("/")
+@api.get("/health")
+def read_root():
+    return {"status": "Running"}
 
-try:
-    conn = sqlite3.connect(DB_PATH)
-    print("SQLITE TEST: SUCCESS")
-    print("DATABASE PATH:", DB_PATH)
-    conn.close()
-except Exception as e:
-    print("SQLITE TEST FAILED:", repr(e))
+def run_web_server():
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run(api, host="0.0.0.0", port=port, log_level="warning")
 
-# Telegram Bot - In-Memory Session
+# هماهنگ‌سازی Event Loop با پایتون 3.11
+loop = asyncio.new_event_loop()
+asyncio.set_event_loop(loop)
 
+# فقط یک کلاینت و کاملاً In-Memory (بدون نیاز به فایل دیتابیس SQLite روی هارد)
 app = Client(
     "my_bot",
     api_id=API_ID,
@@ -47,23 +50,8 @@ app = Client(
     in_memory=True
 )
 
-api = FastAPI()
-
-@api.get("/")
-def read_root():
-    return {"status": "Running"}
-
-def run_web_server():
-    port = int(os.environ.get("PORT", 8000))
-    uvicorn.run(api, host="0.0.0.0", port=port)
-
-loop = asyncio.new_event_loop()
-asyncio.set_event_loop(loop)
-
-app = Client("sessions/my_bot", api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN, workers=4)
-
 transfer_semaphore = asyncio.Semaphore(1)
-CHUNK_SIZE = 4 * 1024 * 1024
+CHUNK_SIZE = 4 * 1024 * 1024  # بهینه برای رم 256 مگابایتی
 
 pending_files = {}
 user_state = {}
@@ -308,7 +296,7 @@ async def run_upload_job(item, final_filename, status_msg):
                 if is_video_file(mime_type, final_filename):
                     text += f"\n\n🎬 **تماشای آنلاین:**\n`{watch_link}`"
 
-                await app.send_message(chat_id, text, reply_markup=InlineKeyboardMarkup(kb))
+                await app.send_message(chat_id, text, reply_markup=InlineKeyboardMarkup(kb), disable_web_page_preview=True)
             else:
                 await status_msg.edit_text("❌ گوگل فایل را تایید نکرد.")
         except Exception as e:
@@ -333,7 +321,8 @@ async def start_command(client, message):
 
 @app.on_message(filters.regex("^ℹ️ راهنما$"))
 async def help_handler(client, message):
-    if not is_admin(message.from_user): return
+    if not is_admin(message.from_user):
+        return
     await message.reply_text(
         "🚀 **راهنما:**\n"
         "۱. فایل را بفرستید و نام دلخواه را وارد کنید.\n"
@@ -343,12 +332,14 @@ async def help_handler(client, message):
 
 @app.on_message(filters.regex("^👤 مشخصات سازنده$"))
 async def creator_handler(client, message):
-    if not is_admin(message.from_user): return
+    if not is_admin(message.from_user):
+        return
     await message.reply_text("👤 **مشخصات سازنده:**\n👑 **سازنده:** پارسا صمدی\n📬 **ارتباط:** samadyparsa9@gmail.com")
 
 @app.on_message(filters.regex("^📂 لیست فایل‌ها$"))
 async def list_files_handler(client, message):
-    if not is_admin(message.from_user): return
+    if not is_admin(message.from_user):
+        return
     status = await message.reply_text("🔍 **در حال خواندن لیست فایل‌ها (مرتب بر اساس حجم)...**")
     try:
         res = await asyncio.to_thread(gas_request, {"action": "listFiles"})
@@ -415,9 +406,11 @@ async def ask_filename_handler(client, message):
 
 @app.on_message(filters.text & ~filters.command("start"))
 async def text_state_handler(client, message):
-    if not is_admin(message.from_user): return
+    if not is_admin(message.from_user):
+        return
     txt = message.text.strip()
-    if txt in MENU_TEXTS: return
+    if txt in MENU_TEXTS:
+        return
 
     state = user_state.get(ADMIN_ID)
     if not state:
@@ -446,7 +439,8 @@ async def text_state_handler(client, message):
             f"🔐 **لینک رمزدار با موفقیت ساخته شد!**\n\n"
             f"🔑 رمز عبور: `{txt}`\n\n"
             f"⚡ **لینک دانلود رمزدار:**\n`{dl_locked}`\n\n"
-            f"🎬 **لینک تماشای آنلاین رمزدار (مخصوص فیلم):**\n`{watch_locked}`"
+            f"🎬 **لینک تماشای آنلاین رمزدار (مخصوص فیلم):**\n`{watch_locked}`",
+            disable_web_page_preview=True
         )
 
     elif state["mode"] == "exp_time":
@@ -477,7 +471,8 @@ async def text_state_handler(client, message):
             f"⏳ **لینک زمان‌دار با موفقیت ساخته شد!**\n"
             f"🕒 مدت اعتبار: **{display_val} {unit_fa}**\n\n"
             f"⚡ **لینک دانلود پرسرعت:**\n`{dl_exp}`\n\n"
-            f"🎬 **لینک تماشای آنلاین (مخصوص فیلم):**\n`{watch_exp}`"
+            f"🎬 **لینک تماشای آنلاین (مخصوص فیلم):**\n`{watch_exp}`",
+            disable_web_page_preview=True
         )
 
 @app.on_callback_query(filters.regex(r"^(go_|cancel_|set_unit_)"))
@@ -592,5 +587,6 @@ async def handle_delete_file(client, callback_query):
         await callback_query.message.reply_text(f"❌ خطای سیستم: `{str(e)}`")
 
 if __name__ == "__main__":
+    print("🚀 Starting web server & Telegram bot...")
     threading.Thread(target=run_web_server, daemon=True).start()
     app.run()
