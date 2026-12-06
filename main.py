@@ -4,6 +4,7 @@ import gc
 import time
 import hmac
 import hashlib
+import sqlite3
 import asyncio
 import threading
 import requests
@@ -23,22 +24,20 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 SCRIPT_URL = os.environ["SCRIPT_URL"]
 CUSTOM_DOMAIN = os.environ["CUSTOM_DOMAIN"].rstrip("/")
 
-SESSION_DIR = "/tmp/tg-to-gd-sessions"
+import sqlite3
 
+SESSION_DIR = "/tmp/tg-to-gd-sessions"
 os.makedirs(SESSION_DIR, exist_ok=True)
 
-print("SESSION_DIR:", SESSION_DIR)
-print("EXISTS:", os.path.isdir(SESSION_DIR))
-print("WRITABLE:", os.access(SESSION_DIR, os.W_OK))
+DB_PATH = os.path.join(SESSION_DIR, "my_bot.session")
 
 try:
-    test_file = os.path.join(SESSION_DIR, "test.txt")
-    with open(test_file, "w") as f:
-        f.write("OK")
-    os.remove(test_file)
-    print("WRITE TEST: SUCCESS")
+    conn = sqlite3.connect(DB_PATH)
+    print("SQLITE TEST: SUCCESS")
+    print("DATABASE PATH:", DB_PATH)
+    conn.close()
 except Exception as e:
-    print("WRITE TEST FAILED:", repr(e))
+    print("SQLITE TEST FAILED:", repr(e))
 
 app = Client(
     "my_bot",
